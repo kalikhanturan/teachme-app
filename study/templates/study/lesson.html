@@ -8,6 +8,12 @@
   <ol class="outline">{% for sec in d.outline %}<li><b>{{ sec.title }}</b><ul>{% for p in sec.points %}<li>{{ p }}</li>{% endfor %}</ul></li>{% endfor %}</ol>
 </section>
 
+{% if srcdoc %}
+<section class="block" id="viz"><h2>Интерактив: {{ d.visualization.title }}</h2>
+  <iframe id="vizframe" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="{{ srcdoc }}" title="{{ d.visualization.title }}"></iframe>
+</section>
+{% elif d.viz_error %}<p class="muted" id="vizmsg">Интерактив жоқ: {{ d.viz_error }}.</p>{% endif %}
+
 <section class="block" id="cards"><h2>2 · Карточкалар</h2>
   {% for c in d.cards %}<details class="card"><summary>{{ c.front }}</summary><p>{{ c.back }}</p><p class="quote">«{{ c.quote }}»</p></details>{% endfor %}
 </section>

@@ -14,6 +14,7 @@
   <a class="{% if flt == 'new' %}on{% endif %}" href="?f=new">Тексерілмеген</a>
   <a class="{% if flt == 'checked' %}on{% endif %}" href="?f=checked">Тексерілген</a>
 </div>
+<p class="shown" id="shown">Көрсетілген карточка: <b>{{ cards|length }} / {{ total }}</b></p>
 {% for c in cards %}
 <details class="card{% if c.checked %} ok{% endif %}"><summary>{{ c.front }}</summary>
   <p>{{ c.back }}</p><p class="quote">«{{ c.quote }}»</p>
