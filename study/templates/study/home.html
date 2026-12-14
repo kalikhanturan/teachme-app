@@ -1,0 +1,20 @@
+{% extends "study/base.html" %}
+{% block content %}
+<section class="panel">
+  <h1>Жаңа жинақ</h1>
+  <p class="muted">Конспектіңді қой — Teach Me одан сызба, карточка, тест және кейс жасайды.</p>
+  <form method="post" class="stack">{% csrf_token %}
+    {{ form.title.label_tag }} {{ form.title }}
+    {% for e in form.title.errors %}<p class="err">{{ e }}</p>{% endfor %}
+    {{ form.text.label_tag }} {{ form.text }}
+    {% for e in form.text.errors %}<p class="err">{{ e }}</p>{% endfor %}
+    <button class="btn">Жинақты сақтау</button>
+  </form>
+</section>
+<section>
+  <h2>Менің жинақтарым</h2>
+  <div class="list">{% for s in sources %}
+    <a class="item" href="{% url 'source' s.pk %}"><b>{{ s.title }}</b><span>{{ s.cards.count }} карточка{% if s.lesson %} · сабақ бар{% endif %}</span></a>
+  {% empty %}<p class="muted">Әзірге жинақ жоқ.</p>{% endfor %}</div>
+</section>
+{% endblock %}

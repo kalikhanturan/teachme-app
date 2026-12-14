@@ -1,0 +1,44 @@
+{% extends "study/base.html" %}
+{% block title %}Сабақ · {{ src.title }}{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'source' src.pk %}">← Жинаққа</a>
+<h1>Сабақ: {{ src.title }}</h1>
+
+<section class="block" id="outline"><h2>1 · Сызба</h2>
+  <ol class="outline">{% for sec in d.outline %}<li><b>{{ sec.title }}</b><ul>{% for p in sec.points %}<li>{{ p }}</li>{% endfor %}</ul></li>{% endfor %}</ol>
+</section>
+
+<section class="block" id="cards"><h2>2 · Карточкалар</h2>
+  {% for c in d.cards %}<details class="card"><summary>{{ c.front }}</summary><p>{{ c.back }}</p><p class="quote">«{{ c.quote }}»</p></details>{% endfor %}
+</section>
+
+<section class="block" id="quiz"><h2>3 · Шағын тест</h2>
+  {% for q in d.quiz %}
+  <div class="q" data-q="{{ forloop.counter0 }}"><p><b>{{ q.question }}</b></p>
+    {% for o in q.options %}
+    <label class="opt"><input type="radio" name="q{{ forloop.parentloop.counter0 }}" data-correct="{{ o.correct|yesno:'1,0' }}" data-exp="{{ o.explanation }}"> {{ o.text }}</label>
+    {% endfor %}
+    <p class="fb" hidden></p>
+  </div>{% endfor %}
+</section>
+
+<section class="block" id="case"><h2>4 · Кейс</h2>
+  <p>{{ d.case.scenario }}</p><p><b>{{ d.case.question }}</b></p>
+  <textarea id="myans" rows="4" placeholder="Өз сөзіңмен жауап бер..."></textarea>
+  <button class="btn" id="reveal" type="button">Талдауды ашу</button>
+  <div id="analysis" class="analysis" hidden><b>Талдау:</b> <span>{{ d.case.analysis }}</span></div>
+</section>
+<script>
+document.querySelectorAll('.q').forEach(function(q){
+  q.querySelectorAll('input').forEach(function(r){
+    r.addEventListener('change',function(){
+      var fb=q.querySelector('.fb'); fb.hidden=false;
+      var ok=r.dataset.correct==='1';
+      fb.className='fb '+(ok?'good':'bad');
+      fb.textContent=(ok?'✔ Дұрыс. ':'✘ Қате. ')+r.dataset.exp;
+    });
+  });
+});
+document.getElementById('reveal').onclick=function(){document.getElementById('analysis').hidden=false;};
+</script>
+{% endblock %}

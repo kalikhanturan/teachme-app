@@ -1,0 +1,23 @@
+{% extends "study/base.html" %}
+{% block title %}{{ src.title }} · Teach Me{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'home' %}">← Жинақтар</a>
+<h1>{{ src.title }}</h1>
+<blockquote class="src">{{ src.text|linebreaksbr }}</blockquote>
+<form method="post" action="{% url 'lesson' src.pk %}" class="row">{% csrf_token %}
+  <button class="btn big" id="make">✨ Сабақ жасау</button>
+  {% if src.lesson %}<a class="btn ghost" href="{% url 'lesson' src.pk %}">Дайын сабақты ашу</a>{% endif %}
+</form>
+<h2>Карточкалар <span class="count">Тексерілді {{ done }} / {{ total }}</span></h2>
+<div class="filters">
+  <a class="{% if flt == 'all' %}on{% endif %}" href="?f=all">Барлығы</a>
+  <a class="{% if flt == 'new' %}on{% endif %}" href="?f=new">Тексерілмеген</a>
+  <a class="{% if flt == 'checked' %}on{% endif %}" href="?f=checked">Тексерілген</a>
+</div>
+{% for c in cards %}
+<details class="card{% if c.checked %} ok{% endif %}"><summary>{{ c.front }}</summary>
+  <p>{{ c.back }}</p><p class="quote">«{{ c.quote }}»</p>
+  <form method="post" action="{% url 'check_card' c.pk %}">{% csrf_token %}<button class="btn small">{% if c.checked %}Белгіні алу{% else %}Карточканы тексердім{% endif %}</button></form>
+</details>
+{% empty %}<p class="muted">Карточка жоқ. «Сабақ жасау» батырмасын басыңыз.</p>{% endfor %}
+{% endblock %}
