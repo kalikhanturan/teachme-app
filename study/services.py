@@ -36,6 +36,8 @@ SCHEMA = {
         "case": {"type": "object", "properties": {
             "scenario": {"type": "string"}, "question": {"type": "string"}, "analysis": {"type": "string"}},
             "required": ["scenario", "question", "analysis"]},
+        "visualization": {"type": "object", "properties": {
+            "title": {"type": "string"}, "html": {"type": "string"}}, "required": ["title", "html"]},
     },
     "required": ["outline", "cards", "quiz", "case"],
 }
@@ -52,8 +54,8 @@ def validate_lesson(data, text: str) -> dict:
     for key in ("outline", "cards", "quiz", "case"):
         if key not in data or not data[key]:
             raise LessonError(f"Жауапта «{key}» бөлімі жоқ немесе бос.")
-    if len(data["outline"]) < 3:
-        raise LessonError("Сызбада кемінде 3 бөлім болуы керек.")
+    if len(data["outline"]) < 2:
+        raise LessonError("Сызбада кемінде 2 бөлім болуы керек.")
     for sec in data["outline"]:
         if not str(sec.get("title", "")).strip() or not sec.get("points"):
             raise LessonError("Сызба бөлімінің атауы немесе тармақтары жоқ.")
@@ -93,9 +95,11 @@ def _gemini(text: str) -> dict:
     cfg = types.GenerateContentConfig(system_instruction=SYSTEM, response_mime_type="application/json",
                                       response_schema=SCHEMA, temperature=0.4)
     prompt = (
-        "Мына конспектіден сабақ жаса: 1) outline — 3–5 бөлімді сызба; 2) cards — 3–6 карточка "
+        "Мына конспектіден сабақ жаса: 1) outline — 2–5 бөлімді сызба; 2) cards — 3–6 карточка "
         "(front, back, quote=конспектен дәл үзінді); 3) quiz — 2 сұрақ, әрқайсысында 3 нұсқа, "
-        "дәл біреуі дұрыс, әр нұсқаға түсіндірме; 4) case — жаңа жағдай, сұрақ және талдау.\n\n"
+        "дәл біреуі дұрыс, әр нұсқаға түсіндірме; 4) case — жаңа жағдай, сұрақ және талдау; "
+        "5) visualization — {title, html}: тақырыпқа сай ШАҒЫН ИНТЕРАКТИВТІ қолданба (бір HTML құжат, ішінде <style> және "
+        "міндетті түрде <script>; түймелер, жүгірткі немесе сан енгізу; сыртқы сайттарсыз, интернетсіз жұмыс істейді).\n\n"
         f"КОНСПЕКТ:\n{text}"
     )
     last = None
@@ -113,6 +117,30 @@ def _gemini(text: str) -> dict:
     raise LessonError("Gemini қазір жауап бермеді (жүктеме). Кейінірек қайталаңыз.")
 
 
+MAX_VIZ = 20000
+EXTERNAL = ("http://", "https://", "//cdn", "fetch(", "XMLHttpRequest", "import(", "WebSocket")
+
+
+def check_visualization(viz):
+    """Интерактивті бөлікті тексереді: (viz, None) немесе (None, себеп)."""
+    if not isinstance(viz, dict):
+        return None, "visualization өрісі жоқ немесе нысан емес"
+    title, html = viz.get("title"), viz.get("html")
+    if not isinstance(title, str) or not title.strip():
+        return None, "visualization.title бос"
+    if not isinstance(html, str) or not html.strip():
+        return None, "visualization.html бос немесе мәтін емес"
+    if len(html) > MAX_VIZ:
+        return None, "visualization.html тым үлкен"
+    if "<script" not in html.lower():
+        return None, "visualization.html ішінде скрипт жоқ"
+    low = html.lower()
+    for bad in EXTERNAL:
+        if bad.lower() in low:
+            return None, f"visualization.html сыртқы ресурс/сұрау қолданады ({bad})"
+    return {"title": title.strip(), "html": html}, None
+
+
 def get_provider():
     """settings.TEACHME_PROVIDER (тест) бар болса — сол, әйтпесе Gemini."""
     return getattr(settings, "TEACHME_PROVIDER", None) or _gemini
@@ -121,5 +149,17 @@ def get_provider():
 def build_lesson(text: str) -> dict:
     if len(text.strip()) < MIN_TEXT:
         raise LessonError(f"Конспект тым қысқа: кемінде {MIN_TEXT} таңба керек.")
-    raw = get_provider()(text)
-    return validate_lesson(raw, text)
+    provider = get_provider()
+    for attempt in (1, 2):  # жарамсыз жауапқа бір рет қайта сұраймыз
+        raw = provider(text)
+        try:
+            data = validate_lesson(raw, text)  # қате болса тапсырмалар ашылмайды (LessonError)
+            break
+        except LessonError:
+            if attempt == 2:
+                raise
+    viz_raw = raw.get("visualization") if isinstance(raw, dict) else None
+    viz, why = check_visualization(viz_raw)
+    data["visualization"] = viz
+    data["viz_error"] = why
+    return data

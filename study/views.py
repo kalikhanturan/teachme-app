@@ -7,6 +7,11 @@ from .forms import SourceForm
 from .models import Card, Lesson, Source
 
 
+# Рамка ішінде сыртқа сұрау жіберуге тыйым: тек инлайн скрипт пен стиль.
+FRAME_CSP = ('<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
+             'script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:">')
+
+
 def home(request):
     """Конспект қабылдайтын жер: форма -> Source сақтау."""
     if request.method == "POST":
@@ -56,9 +61,15 @@ def lesson(request, pk):
         src.cards.filter(checked=False).delete()
         for c in data["cards"]:
             Card.objects.create(source=src, front=c["front"], back=c["back"], quote=c["quote"])
+        if data.get("viz_error"):
+            messages.warning(request, "Интерактивті бөлік қабылданбады: " + data["viz_error"] + ". Түсіндірме мен карточкалар ашылды.")
         return redirect("lesson", pk=src.pk)
     les = Lesson.objects.filter(source=src).first()
     if not les:
         messages.error(request, "Бұл жинақ үшін сабақ әлі жасалмаған.")
         return redirect("source", pk=src.pk)
-    return render(request, "study/lesson.html", {"src": src, "d": les.data})
+    d = les.data
+    srcdoc = None
+    if d.get("visualization"):
+        srcdoc = FRAME_CSP + d["visualization"]["html"]
+    return render(request, "study/lesson.html", {"src": src, "d": d, "srcdoc": srcdoc})
